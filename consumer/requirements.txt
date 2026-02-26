@@ -1,0 +1,9 @@
+fastapi==0.115.0
+uvicorn[standard]==0.30.6
+pydantic-settings==2.5.2
+confluent-kafka==2.5.3
+confluent-kafka[avro]==2.5.3
+fastavro==1.9.7
+sqlalchemy==2.0.35
+psycopg2-binary==2.9.9
+python-json-logger==2.0.7

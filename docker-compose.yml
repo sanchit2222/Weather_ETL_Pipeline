@@ -1,0 +1,156 @@
+networks:
+  weather-network:
+    driver: bridge
+
+volumes:
+  postgres-data:      # Persists PostgreSQL data across container restarts
+  redpanda-data:      # Persists Kafka topic data across container restarts
+
+services:
+
+  # postgres - weather_records database
+  postgres:
+    image: postgres:15-alpine
+    container_name: weather-postgres
+    environment:
+      POSTGRES_DB: weather_data
+      POSTGRES_USER: weather_user
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"       # Exposed for local debugging (e.g. pgAdmin, DBeaver)
+    networks:
+      - weather-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U weather_user -d weather_data"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+
+  # redpanda - Kafka-compatible streaming broker
+  redpanda:
+    image: redpandadata/redpanda:v24.3.1
+    container_name: weather-redpanda
+    command:
+      - redpanda
+      - start
+      - --kafka-addr internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr internal://redpanda:9092,external://localhost:19092
+      - --schema-registry-addr internal://0.0.0.0:8081,external://0.0.0.0:18081
+      - --rpc-addr redpanda:33145
+      - --advertise-rpc-addr redpanda:33145
+      - --mode dev-container
+      - --smp 1
+      - --default-log-level warn
+    volumes:
+      - redpanda-data:/var/lib/redpanda/data
+    ports:
+      - "19092:19092"     # External Kafka port for local debugging
+      - "18081:18081"     # External Schema Registry port for local debugging
+      - "8080:8080"       # Redpanda Console UI
+    networks:
+      - weather-network
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -E 'Healthy:.+true' || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+
+  # schema-registry - enforces Avro schemas; uses Confluent SR against Redpanda's internal address
+  schema-registry:
+    image: confluentinc/cp-schema-registry:7.6.0
+    container_name: weather-schema-registry
+    environment:
+      SCHEMA_REGISTRY_HOST_NAME: schema-registry
+      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: redpanda:9092
+      SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8081
+    ports:
+      - "8081:8081"       # Exposed for local inspection
+    networks:
+      - weather-network
+    depends_on:
+      redpanda:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8081/subjects || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+    restart: unless-stopped
+
+
+  # producer - fetches weather from OpenWeather API and publishes to Kafka
+  producer:
+    build:
+      context: ./producer
+      dockerfile: Dockerfile
+    container_name: weather-producer
+    env_file:
+      - .env
+    environment:
+      # Override defaults to use Docker service names as hostnames
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+      SCHEMA_REGISTRY_URL: http://schema-registry:8081
+    ports:
+      - "8000:8000"
+    networks:
+      - weather-network
+    depends_on:
+      redpanda:
+        condition: service_healthy
+      schema-registry:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 15s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+    volumes:
+      # Mount shared schemas so the producer can read .avsc files at runtime
+      - ./shared:/app/shared:ro
+
+
+  # consumer - reads from Kafka, transforms, writes to PostgreSQL
+  consumer:
+    build:
+      context: ./consumer
+      dockerfile: Dockerfile
+    container_name: weather-consumer
+    env_file:
+      - .env
+    environment:
+      # Override defaults to use Docker service names as hostnames
+      KAFKA_BOOTSTRAP_SERVERS: redpanda:9092
+      SCHEMA_REGISTRY_URL: http://schema-registry:8081
+      DB_HOST: postgres
+    ports:
+      - "8001:8001"
+    networks:
+      - weather-network
+    depends_on:
+      redpanda:
+        condition: service_healthy
+      schema-registry:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health')"]
+      interval: 15s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    restart: unless-stopped
+    volumes:
+      # Mount shared schemas so the consumer can read .avsc files at runtime
+      - ./shared:/app/shared:ro

@@ -1,0 +1,198 @@
+{
+  "type": "record",
+  "name": "ProcessedWeather",
+  "namespace": "com.weatherpipeline.processed",
+  "doc": "Transformed weather data produced by the consumer service. Temperatures converted to Celsius, timestamps to ISO 8601 strings, nulls resolved, and derived fields added. This is the shape written to PostgreSQL.",
+  "fields": [
+    {
+      "name": "event_id",
+      "type": "string",
+      "doc": "Carried over from the raw event for traceability"
+    },
+    {
+      "name": "fetched_at",
+      "type": "string",
+      "doc": "ISO 8601 UTC timestamp - when the producer originally fetched this data"
+    },
+    {
+      "name": "processed_at",
+      "type": "string",
+      "doc": "ISO 8601 UTC timestamp - when the consumer transformed and stored this record"
+    },
+    {
+      "name": "source",
+      "type": "string",
+      "doc": "External API source identifier, carried from raw"
+    },
+
+    {
+      "name": "city_name",
+      "type": "string",
+      "doc": "City name"
+    },
+    {
+      "name": "country_code",
+      "type": "string",
+      "doc": "ISO 3166-1 alpha-2 country code"
+    },
+    {
+      "name": "city_id",
+      "type": "int",
+      "doc": "OpenWeather internal city ID"
+    },
+    {
+      "name": "latitude",
+      "type": "double",
+      "doc": "Geographic latitude"
+    },
+    {
+      "name": "longitude",
+      "type": "double",
+      "doc": "Geographic longitude"
+    },
+
+    {
+      "name": "temperature_c",
+      "type": "double",
+      "doc": "Temperature in Celsius (converted from Kelvin: K - 273.15)"
+    },
+    {
+      "name": "feels_like_c",
+      "type": "double",
+      "doc": "Perceived temperature in Celsius"
+    },
+    {
+      "name": "temp_min_c",
+      "type": "double",
+      "doc": "Minimum temperature in Celsius"
+    },
+    {
+      "name": "temp_max_c",
+      "type": "double",
+      "doc": "Maximum temperature in Celsius"
+    },
+    {
+      "name": "pressure_hpa",
+      "type": "int",
+      "doc": "Atmospheric pressure in hPa"
+    },
+    {
+      "name": "humidity_pct",
+      "type": "int",
+      "doc": "Relative humidity percentage (0-100)"
+    },
+    {
+      "name": "sea_level_hpa",
+      "type": ["null", "int"],
+      "default": null,
+      "doc": "Pressure at sea level in hPa. Null if not returned by API"
+    },
+    {
+      "name": "ground_level_hpa",
+      "type": ["null", "int"],
+      "default": null,
+      "doc": "Pressure at ground level in hPa. Null if not returned by API"
+    },
+
+    {
+      "name": "visibility_m",
+      "type": ["null", "int"],
+      "default": null,
+      "doc": "Visibility in metres. Null if not returned"
+    },
+
+    {
+      "name": "wind_speed_ms",
+      "type": "double",
+      "doc": "Wind speed in metres per second"
+    },
+    {
+      "name": "wind_direction_deg",
+      "type": ["null", "int"],
+      "default": null,
+      "doc": "Wind direction in degrees (0-360). Null if not returned"
+    },
+    {
+      "name": "wind_gust_ms",
+      "type": ["null", "double"],
+      "default": null,
+      "doc": "Wind gust speed in m/s. Null if not present"
+    },
+
+    {
+      "name": "cloudiness_pct",
+      "type": "int",
+      "doc": "Cloudiness percentage (0-100)"
+    },
+
+    {
+      "name": "rain_1h_mm",
+      "type": ["null", "double"],
+      "default": null,
+      "doc": "Rain volume in last hour in mm. Null if not raining"
+    },
+    {
+      "name": "snow_1h_mm",
+      "type": ["null", "double"],
+      "default": null,
+      "doc": "Snow volume in last hour in mm. Null if not snowing"
+    },
+
+    {
+      "name": "weather_condition_id",
+      "type": "int",
+      "doc": "OpenWeather condition code"
+    },
+    {
+      "name": "weather_main",
+      "type": "string",
+      "doc": "Main condition group (e.g. Rain, Clear, Clouds)"
+    },
+    {
+      "name": "weather_description",
+      "type": "string",
+      "doc": "Detailed condition text"
+    },
+    {
+      "name": "weather_icon",
+      "type": "string",
+      "doc": "OpenWeather icon code"
+    },
+
+    {
+      "name": "measured_at",
+      "type": "string",
+      "doc": "ISO 8601 UTC datetime of the actual weather measurement (converted from dt Unix timestamp)"
+    },
+    {
+      "name": "sunrise_at",
+      "type": ["null", "string"],
+      "default": null,
+      "doc": "ISO 8601 UTC datetime of sunrise. Null if not returned"
+    },
+    {
+      "name": "sunset_at",
+      "type": ["null", "string"],
+      "default": null,
+      "doc": "ISO 8601 UTC datetime of sunset. Null if not returned"
+    },
+    {
+      "name": "timezone_offset_s",
+      "type": "int",
+      "doc": "City timezone offset from UTC in seconds"
+    },
+
+    {
+      "name": "is_daytime",
+      "type": ["null", "boolean"],
+      "default": null,
+      "doc": "Derived: true if measured_at is between sunrise and sunset. Null if sunrise/sunset unavailable"
+    },
+    {
+      "name": "heat_index_c",
+      "type": ["null", "double"],
+      "default": null,
+      "doc": "Derived: heat index in Celsius when temp >= 27C and humidity >= 40%. Null otherwise"
+    }
+  ]
+}
